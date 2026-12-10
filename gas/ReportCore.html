@@ -1,0 +1,33 @@
+<script>
+window.FamilyReport=(()=>{
+const raw=(tables,t)=>(tables[t]?.rows||[]).map(r=>r.data);
+function coordinates(p){
+ if(!p||p.latitude===''||p.longitude===''||p.latitude==null||p.longitude==null)return null;
+ const lat=Number(p.latitude),lon=Number(p.longitude);
+ return Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180?{lat,lon}:null;
+}
+function calculate(tables,period){
+ const include=d=>!period||String(d||'').startsWith(period);
+ const trips=raw(tables,'TRIPS').filter(t=>include(t.start_date)), ids=new Set(trips.map(t=>t.id));
+ const related=t=>raw(tables,t).filter(r=>ids.has(r.trip_id));
+ const activities=related('ACTIVITIES'),photos=related('PHOTOS'),reviews=related('REVIEWS'),expenses=related('EXPENSES'),places=raw(tables,'PLACES'),members=raw(tables,'FAMILY');
+ const visits=new Map();
+ for(const a of activities){if(!a.place_id)continue;if(!visits.has(a.place_id))visits.set(a.place_id,new Set());visits.get(a.place_id).add(a.trip_id);}
+ const destinations=places.filter(p=>visits.has(p.id)).map(p=>({...p,visits:visits.get(p.id).size,point:coordinates(p)})).sort((a,b)=>b.visits-a.visits||a.name.localeCompare(b.name));
+ const totals=Object.create(null);for(const e of expenses){const n=Number(e.amount),c=e.currency||'KRW';if(e.amount!==''&&Number.isFinite(n)&&n>=0)totals[c]=(totals[c]||0)+n;}
+ const average=(rows,k)=>{const v=rows.map(r=>Number(r[k])).filter(n=>Number.isInteger(n)&&n>=1&&n<=5);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10:null;};
+ const scores=members.map(m=>{const r=reviews.filter(x=>x.member_id===m.id);return {name:m.name,rating:average(r,'rating'),fatigue:average(r,'fatigue'),count:r.length};});
+ const growth=raw(tables,'GROWTH').filter(g=>include(g.record_date)).sort((a,b)=>b.record_date.localeCompare(a.record_date));
+ return {trips:trips.sort((a,b)=>b.start_date.localeCompare(a.start_date)),activities,photos,destinations,totals,scores,growth};
+}
+function plot(places){
+ const pts=places.filter(p=>p.point);
+ if(!pts.length)return [];
+ const lats=pts.map(p=>p.point.lat),lons=pts.map(p=>p.point.lon);
+ const minLat=Math.min(...lats),maxLat=Math.max(...lats),minLon=Math.min(...lons),maxLon=Math.max(...lons);
+ const scale=Math.max(maxLat-minLat,maxLon-minLon,0.01);
+ return pts.map(p=>({...p,x:50+(p.point.lon-(minLon+maxLon)/2)/scale*80,y:50-(p.point.lat-(minLat+maxLat)/2)/scale*80}));
+}
+return {calculate,coordinates,plot};
+})();
+</script>
