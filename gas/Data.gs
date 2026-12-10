@@ -45,6 +45,13 @@ function familyValidate_(name, rec) {
   if (['PLANS','CALENDAR'].includes(name)&&!FAMILY_STATUS.includes(rec.status)) throw new Error('Invalid plan status');
   if (['PLANS','CALENDAR','TRIPS','RESEARCH'].includes(name)&&!rec.title.trim()) throw new Error('Title required');
   if (name==='RESEARCH' && (!/^https?:\/\//i.test(rec.source_url)||!rec.checked_at||isNaN(Date.parse(rec.checked_at))||!['new','saved','dismissed'].includes(rec.status))) throw new Error('Research requires source, checked_at, valid status');
+  if (name==='PLACES' && !rec.name.trim()) throw new Error('Place name required');
+  if (name==='CALENDAR' && !rec.start_date) throw new Error('Calendar date required');
+  if (name==='PLAN_ITEMS') {
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(rec.plan_id)||!Number.isSafeInteger(Number(rec.sequence))||Number(rec.sequence)<1) throw new Error('Invalid itinerary');
+    for (const k of ['start_at','end_at']) if(rec[k]&&(!/^\d{4}-\d{2}-\d{2}T/.test(rec[k])||isNaN(Date.parse(rec[k])))) throw new Error('Invalid itinerary time');
+    if(rec.start_at&&rec.end_at&&Date.parse(rec.end_at)<Date.parse(rec.start_at)) throw new Error('End before start');
+  }
   if (name==='EXPENSES' && (rec.amount===''||!Number.isFinite(Number(rec.amount))||Number(rec.amount)<0)) throw new Error('Invalid expense');
 }
 function familyCell_(s) {
@@ -82,6 +89,10 @@ function familySave(request) {
     const rec=Object.fromEntries(t.headers.map(h=>[h,current?current.record[h]:'']));
     for(const k of Object.keys(request.data)) rec[k]=familyText_(request.data[k]);
     familyValidate_(name,rec);
+    if(name==='PLAN_ITEMS'){
+      if(!familyTable_(ss,'PLANS').rows.some(r=>r.record.id===rec.plan_id)) throw new Error('Plan not found');
+      if(rec.place_id&&!familyTable_(ss,'PLACES').rows.some(r=>r.record.id===rec.place_id)) throw new Error('Place not found');
+    }
     if(current && t.headers.filter(h=>!reserved.includes(h)).every(h=>rec[h]===current.record[h])) return {ok:true,replayed:true,data:current.record,etag:current.etag};
     if((current && request.expectedEtag!==current.etag)||(!current && request.expectedEtag)) return {ok:false,conflict:true,current:current?{data:current.record,etag:current.etag}:null};
     if(current && (!Number.isSafeInteger(Number(current.record.version))||Number(current.record.version)<1)) throw new Error('Invalid current version');
