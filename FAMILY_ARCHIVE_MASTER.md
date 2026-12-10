@@ -1,5 +1,5 @@
 # FAMILY — MASTER V1.2
-Status: P01–P06 initial source implementation; live deployment deferred to P14. All later implementation is subject to this document.
+Status: P01–P09 initial source implementation; live deployment deferred to P14. All later implementation is subject to this document.
 ## Purpose
 Single-owner personal archive of family plans, trips, experiences and photos. The owner plans and decides. GPT assists with planning and recording; Dot collects optional research, never chooses or confirms trips. No family sharing or multi-user feature.
 ## Architecture
@@ -8,7 +8,7 @@ GitHub: source only (public during development per owner). No actual family data
 Render cached shell/data before network where supported; IndexedDB for private local cache with explicit clear option; no private data in shared/public caches. Batch reads/writes, lazy photos, pagination, stable IDs, idempotent operation IDs and revision/conflict handling. Sheet edits by GPT/Dot must be detected (do not rely solely on GAS onEdit). Sync must not mark unsaved changes as saved. No guaranteed cold-start latency; measure real mobile performance.
 ## Data contract
 Dates ISO YYYY-MM-DD, timestamps ISO UTC, timezone Asia/Seoul. Stable IDs; created_at, updated_at, version where applicable. Preserve source and checked_at for research. Separate proposed, planned, confirmed, completed, deferred and canceled. Research cannot automatically become confirmed. Owner alone authorizes decisions.
-Core tabs: SETTINGS, FAMILY, PREFERENCES, CALENDAR, PLACES, PLANS, PLAN_ITEMS, TRIPS, ACTIVITIES, REVIEWS, EXPENSES, PHOTOS, WISHLIST, RESEARCH, JOBS, AUDIT_LOG.
+Core tabs: SETTINGS, FAMILY, PREFERENCES, CALENDAR, PLACES, PLANS, PLAN_ITEMS, TRIPS, ACTIVITIES, REVIEWS, EXPENSES, PHOTOS, GROWTH, WISHLIST, RESEARCH, JOBS, AUDIT_LOG.
 Dot: optionally weekly research by Wednesday; write to RESEARCH only until contract verified. JOBS may be polled only if supported; no assumption of direct Dot REST API. GPT can assist in planning and recording; no fabricated completed visits or evaluations.
 ## Roadmap
 P00 repo/master; P01 GAS schema/data engine; P02 cache/sync; P03 GPT/Dot integration contract (live proof at P14); P04 home/calendar; P05 planning workspace; P06 research inbox; P07 trips/journal; P08 photos; P09 growth; P10 maps/stats; P11 reports; P12 backup/restore (not family sharing); P13 mobile performance; P14 one-time GAS deployment and live integration verification.
@@ -29,3 +29,10 @@ Single supermaster owns design/development. Source changes tracked in GitHub. Li
 - Client uses textContent/DOM nodes, HTTP(S) links only, and explicit save/conflict handling. Session-only opt-in for device cache with clear button; persistent preference and offline write queue deferred. No private cache before authenticated shell loads.
 - Tests: 9 calendar/draft/date helper assertions passed in isolated V8; actual browser URL support and rendering not exercised (runtime has no URL global). Node test file adds 3 URL cases (not executed in this environment). App/Data source syntax parsed. Browser interaction, GAS APIs, authentication, mobile layout, and performance remain unverified.
 - All changes committed to main; no GAS deployment or spreadsheet mutation. Next P07–P09: trip journal, photo archive, family growth.
+
+## P07–P09 checkpoint
+- P07: independent actual trip journal (manual confirmation, optional link to a plan, no automatic completion), activities, per-member satisfaction/fatigue, expense totals by currency. All editable; no destructive deletion. Trips require actual start date.
+- P08: owner-only dedicated root My Drive folder created by setupFamilyPhotoFolder at P14; photo files must remain private and be owned by configured owner. JPEG/PNG up to 8 MiB; original bytes preserved, signature checked, retry same ID checks content digest. Photo metadata linked to actual trip, thumbnail fetched only on explicit request, no public sharing or cached image bytes. Original opens in authenticated Drive. HEIC/video/bulk upload and EXIF extraction not implemented. Upload and metadata registration are separate operations: abandoned upload may leave an unlinked private file, cleanup/recovery needed in P12. Drive permissions and APIs not live-tested.
+- P09: manual family profile and independent dated member growth timeline; no personal data preloaded. Added GROWTH (17 total tables). Family growth does not require a trip. Parent relation checks for trip activity/review/expense/photo and growth.
+- Performance: base and archive table groups loaded on demand, max 8 per server request. Archive metadata currently full-table, pagination pending. No GAS deployment, Drive creation, or production sheet edits. Source syntax and 11 isolated validation/signature assertions passed; real file upload, auth, and browser layout unverified. P14 must set up photo folder after schema and verify private access.
+- Next P10–P12: map/statistics, memory reports, backup/restore; P13 optimization, P14 deployment.
