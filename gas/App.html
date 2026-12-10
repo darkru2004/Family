@@ -15,6 +15,7 @@ function empty(text){return el('p',text,'empty');}
 function records(t){return (data[t]&&data[t].rows)||[];}
 function get(t,i){return records(t).find(r=>r.data.id===i);}
 function status(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error);}
+function timeLabel(s){if(!s)return '';const d=new Date(s);return isNaN(d.getTime())?s:new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(d);}
 function dateLabel(d){return d.start_date ? d.start_date+(d.end_date&&d.end_date!==d.start_date?' ~ '+d.end_date:''):'날짜 미정';}
 function go(next){page=next;if(next==='plans')planId=null;render();window.scrollTo(0,0);}
 function openPlan(i){page='plans';planId=i;render();window.scrollTo(0,0);}
@@ -58,7 +59,7 @@ function planDetail(r){
   const d=r.data,p=panel();p.append(btn('계획 목록',()=>go('plans')),el('h2',d.title),row(el('p',dateLabel(d),'muted'),badge(d.status)),el('p',d.notes||'메모 없음'),actions(btn('계획 편집',()=>openEditor('PLANS',r)),btn('장소 등록',()=>openEditor('PLACES'),false)));root.append(p);
   const itinerary=panel();itinerary.append(row(el('h2','세부 일정'),btn('일정 추가',()=>openEditor('PLAN_ITEMS',null,{plan_id:d.id,sequence:String(records('PLAN_ITEMS').filter(x=>x.data.plan_id===d.id).reduce((n,x)=>Math.max(n,Number(x.data.sequence)||0),0)+1)}),true)));
   const items=records('PLAN_ITEMS').filter(x=>x.data.plan_id===d.id).sort((a,b)=>Number(a.data.sequence)-Number(b.data.sequence));
-  list(itinerary,items,x=>{const q=x.data,place=get('PLACES',q.place_id),t=tile((q.sequence||'?')+'. '+(place?place.data.name:'장소 미정'),[q.start_at,q.end_at].filter(Boolean).join(' ~ '),q.notes);t.append(actions(btn('편집',()=>openEditor('PLAN_ITEMS',x))));return t;},'세부 일정을 직접 추가해.');root.append(itinerary);
+  list(itinerary,items,x=>{const q=x.data,place=get('PLACES',q.place_id),t=tile((q.sequence||'?')+'. '+(place?place.data.name:'장소 미정'),[q.start_at,q.end_at].filter(Boolean).map(timeLabel).join(' ~ '),q.notes);t.append(actions(btn('편집',()=>openEditor('PLAN_ITEMS',x))));return t;},'세부 일정을 직접 추가해.');root.append(itinerary);
 }
 function research(){
   const p=panel();p.append(el('h2','여행 정보함'),el('p','아르테타와 내가 수집한 자료. 여행 결정은 내가 한다.','muted'));
@@ -66,7 +67,7 @@ function research(){
   const arr=records('RESEARCH').filter(r=>filter==='all'||r.data.status===filter).sort((a,b)=>b.data.checked_at.localeCompare(a.data.checked_at));
   list(p,arr,r=>{
     const d=r.data,t=tile(d.title,[d.category,d.checked_at&&'확인 '+d.checked_at.slice(0,10)].filter(Boolean).join(' · '),d.summary);
-    t.append(badge(d.status));const url=C.safeUrl(d.source_url);if(url){const a=el('a','출처 열기');a.href=url;a.target='_blank';a.rel='noopener noreferrer';t.append(el('p')).lastChild.append(a);}
+    t.append(badge(d.status));const url=C.safeUrl(d.source_url);if(url){const a=el('a','출처 열기');a.href=url;a.target='_blank';a.rel='noopener noreferrer';const linkRow=el('p');linkRow.append(a);t.append(linkRow);}
     t.append(actions(btn('계획 초안 만들기',()=>openEditor('PLANS',null,C.researchDraft(d,id())),true),btn('자료 편집',()=>openEditor('RESEARCH',r)),...(d.status!=='saved'?[btn('보관',()=>changeResearch(r,'saved'))]:[]),...(d.status!=='dismissed'?[btn('숨김',()=>changeResearch(r,'dismissed'))]:[]),...(d.status!=='new'?[btn('새 자료로',()=>changeResearch(r,'new'))]:[])));return t;
   },'아직 이 분류에 자료가 없어.');
   p.append(actions(btn('직접 자료 추가',()=>openEditor('RESEARCH',null,{checked_at:new Date().toISOString()}))));root.append(p);
@@ -74,7 +75,7 @@ function research(){
 function settings(){
   const p=panel('데이터 설정');p.append(el('p','이 기기에서만 사용하는 비공개 캐시. 앱 접속에는 Google 인증이 필요해.','muted'));
   const label=el('label'), check=el('input');check.type='checkbox';check.style.width='20px';check.style.minHeight='20px';check.checked=cacheEnabled;label.style.display='flex';label.style.alignItems='center';label.append(check,el('span','이번 접속에서 기기 캐시 사용'));
-  check.onchange=async()=>{const want=check.checked;check.disabled=true;try{await S.optIn(want);cacheEnabled=want;if(want){await S.hydrate(tables);data=S.view(tables);render();await refresh();}else status('기기 캐시 사용 중지 및 삭제 완료');}catch(e){status('캐시 설정 실패 · 다시 시도',true);check.checked=cacheEnabled;}finally{check.disabled=false;}};
+  check.onchange=async()=>{const want=check.checked;check.disabled=true;try{await S.optIn(want);cacheEnabled=want;if(want){await S.hydrate(tables);data=S.view(tables);loaded=tables.every(t=>!!data[t]);render();await refresh();}else status('기기 캐시 사용 중지 및 삭제 완료');}catch(e){status('캐시 설정 실패 · 다시 시도',true);check.checked=cacheEnabled;}finally{check.disabled=false;}};
   p.append(label,actions(btn('기기 캐시 삭제',async()=>{try{await S.clear();cacheEnabled=false;data={};loaded=false;render();await refresh();}catch(e){status('캐시 삭제 실패',true);}}),btn('데이터 동기화',refresh)));root.append(p);
 }
 let cacheEnabled=false;
