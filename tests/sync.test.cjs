@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto');
+let hashes=0;const ctx=vm.createContext({Utilities:{DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:(alg,value)=>{hashes++;return [...crypto.createHash('sha256').update(value).digest()];}}});
+vm.runInContext(fs.readFileSync('gas/Code.gs','utf8')+'\n'+fs.readFileSync('gas/Data.gs','utf8')+'\nthis.schema=FAMILY_SCHEMA;',ctx);
+const header=ctx.schema.PLANS,row=header.map(k=>k==='id'?'test_0001':k==='title'?'Example':'');
+let rows=[header,row],ss={getSheetByName:()=>({getLastRow:()=>rows.length,getRange:()=>({getDisplayValues:()=>rows})})};
+let first=ctx.familyTable_(ss,'PLANS');assert.equal(first.rows.length,1);hashes=0;
+const second=ctx.familyTable_(ss,'PLANS',first.revision);assert.equal(second.unchanged,true);assert.equal(hashes,1);
+rows=[header,row.map((v,i)=>i===1?'Changed':v)];const third=ctx.familyTable_(ss,'PLANS',first.revision);assert.notEqual(third.revision,first.revision);assert.equal(third.rows[0].record.title,'Changed');
+for(const p of ['gas/Sync.html','gas/UiCore.html','gas/ReportCore.html','gas/App.html']) new vm.Script(fs.readFileSync(p,'utf8').replace(/^<script>\s*|\s*<\/script>\s*$/g,''));
+console.log('Revision short-circuit, external change detection, and client syntax passed');
