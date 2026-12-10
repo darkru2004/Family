@@ -1,0 +1,26 @@
+<script>
+window.FamilyUiCore = (() => {
+  const statuses={proposed:'구상',planned:'계획 중',confirmed:'확정',completed:'완료',deferred:'보류',canceled:'취소'};
+  const researchStatuses={new:'새 자료',saved:'보관',dismissed:'숨김'};
+  const pad=n=>String(n).padStart(2,'0');
+  const iso=(y,m,d)=>String(y).padStart(4,'0')+'-'+pad(m)+'-'+pad(d);
+  function today(now=new Date()){
+    const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+    const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;
+  }
+  function monthCells(year,month){
+    const start=new Date(Date.UTC(year,month-1,1)).getUTCDay(), n=new Date(Date.UTC(year,month,0)).getUTCDate();
+    return Array.from({length:Math.ceil((start+n)/7)*7},(_,i)=>i<start||i>=start+n?null:iso(year,month,i-start+1));
+  }
+  function shiftMonth(year,month,delta){
+    const d=new Date(Date.UTC(year,month-1+delta,1));return [d.getUTCFullYear(),d.getUTCMonth()+1];
+  }
+  function active(r){return !['canceled','deferred'].includes(r.status);}
+  function onDate(r,date){return active(r)&&!!r.start_date&&r.start_date<=date&&(r.end_date||r.start_date)>=date;}
+  function upcoming(rows,date){return rows.filter(r=>active(r.data)&&r.data.status!=='completed'&&!!r.data.start_date&&(r.data.end_date||r.data.start_date)>=date).sort((a,b)=>a.data.start_date.localeCompare(b.data.start_date)||a.data.title.localeCompare(b.data.title));}
+  function safeUrl(url){try{const u=new URL(url);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password?u.href:null;}catch(e){return null;}}
+  function researchDraft(record,id){return {id,title:record.title,start_date:'',end_date:'',status:'proposed',notes:[record.summary,record.source_url?'출처: '+record.source_url:'',record.checked_at?'확인일: '+record.checked_at:''].filter(Boolean).join('\n')};}
+  function validateDates(start,end){return !start||!end||end>=start;}
+  return {statuses,researchStatuses,today,monthCells,shiftMonth,onDate,upcoming,safeUrl,researchDraft,validateDates};
+})();
+</script>
