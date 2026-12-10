@@ -4,7 +4,7 @@
 const C=FamilyUiCore,S=FamilySync, $=id=>document.getElementById(id), root=$('view'), dialog=$('editor');
 const baseTables=['CALENDAR','PLANS','PLAN_ITEMS','PLACES','RESEARCH'], archiveTables=['TRIPS','ACTIVITIES','REVIEWS','EXPENSES','PHOTOS','FAMILY','GROWTH','PLACES'], tables=[...new Set([...baseTables,...archiveTables])];
 let tripId=null;
-const required=()=>['trips','photos','growth'].includes(page)?archiveTables:baseTables;
+const required=()=>['trips','photos','growth','reports'].includes(page)?archiveTables:baseTables;
 const ready=()=>required().every(t=>!!data[t]);
 let data={},page='home',selected=C.today(),[year,month]=selected.split('-').map(Number),filter='new',planId=null,edit=null,busy=false,loading=false,loaded=false,syncError=false;
 const id=()=>crypto.randomUUID ? crypto.randomUUID() : 'f_'+Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -33,7 +33,7 @@ function home(){
   p.append(actions(btn('일정 추가',()=>openEditor('CALENDAR',null,{start_date:C.today(),end_date:C.today()})),btn('여행 계획 만들기',()=>openEditor('PLANS'),true)));
   root.append(p);
   const g=el('div',null,'tiles');
-  for(const [t,desc,k] of [['가족 달력','월별 일정 보기','calendar'],['여행 계획','내가 만드는 나들이','plans'],['여행 정보함','새 자료 '+records('RESEARCH').filter(r=>r.data.status==='new').length+'건','research'],['여행 기록','다녀온 여행과 일기','trips'],['사진첩','여행별 사진','photos'],['가족 성장','구성원별 추억','growth'],['설정','동기화 · 기기 캐시','settings']]){
+  for(const [t,desc,k] of [['가족 달력','월별 일정 보기','calendar'],['여행 계획','내가 만드는 나들이','plans'],['여행 정보함','새 자료 '+records('RESEARCH').filter(r=>r.data.status==='new').length+'건','research'],['여행 기록','다녀온 여행과 일기','trips'],['사진첩','여행별 사진','photos'],['가족 성장','구성원별 추억','growth'],['가족 발자취','지도 · 월간 · 연간 리포트','reports'],['설정','동기화 · 기기 캐시','settings']]){
     const b=btn('',()=>go(k));b.append(el('strong',t),el('span',desc,'muted'));g.append(b);
   }root.append(g);
 }
@@ -79,7 +79,7 @@ function openTrip(i){tripId=i;page='trips';render();window.scrollTo(0,0);if(!rea
 function archiveTile(r){const d=r.data,p=tile(d.title,dateLabel(d),d.notes?d.notes.slice(0,120):'');p.append(actions(btn('추억 열기',()=>openTrip(d.id))));return p;}
 function trips(){
   if(tripId){const r=get('TRIPS',tripId);if(r){tripDetail(r);return;}tripId=null;}
-  const p=panel();p.append(row(el('h2','여행 기록'),btn('실제 여행 기록',()=>openEditor('TRIPS',null,{start_date:C.today()}),true)),actions(btn('사진첩',()=>go('photos')),btn('가족 성장',()=>go('growth'))));
+  const p=panel();p.append(row(el('h2','여행 기록'),btn('실제 여행 기록',()=>openEditor('TRIPS',null,{start_date:C.today()}),true)),actions(btn('사진첩',()=>go('photos')),btn('가족 성장',()=>go('growth')),btn('발자취 · 리포트',()=>go('reports'))));
   list(p,records('TRIPS').slice().sort((a,b)=>b.data.start_date.localeCompare(a.data.start_date)),archiveTile,'아직 남겨둔 여행이 없어.');root.append(p);
 }
 function tripDetail(r){
@@ -116,18 +116,49 @@ async function showPhoto(record,tileNode){
 }
 function fileBase64(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});}
 
+let reportPeriod=C.today().slice(0,4);
+function reports(){
+ const p=panel('가족의 발자취');const choice=el('input');choice.type='month';choice.value=reportPeriod.length===7?reportPeriod:C.today().slice(0,7);choice.setAttribute('aria-label','월간 리포트 선택');
+ const yearInput=el('input');yearInput.type='number';yearInput.min='1900';yearInput.max='9999';yearInput.value=reportPeriod.slice(0,4)||C.today().slice(0,4);yearInput.setAttribute('aria-label','연간 리포트 연도');
+ p.append(row(choice,btn('월간',()=>{if(choice.value){reportPeriod=choice.value;render();}})),row(yearInput,btn('연간',()=>{const y=Number(yearInput.value);if(Number.isInteger(y)&&y>=1900&&y<=9999){reportPeriod=String(y);render();}})),actions(btn('전체 기록',()=>{reportPeriod='';render();})),el('p',(reportPeriod||'전체 기간')+' · 실제 여행 시작일 기준','muted'));root.append(p);
+ const r=FamilyReport.calculate(data,reportPeriod),stats=panel('우리 가족의 기록');
+ const g=el('div',null,'tiles');
+ for(const [name,value] of [['여행',r.trips.length+'회'],['방문 장소',r.destinations.length+'곳'],['활동',r.activities.length+'개'],['사진',r.photos.length+'장'],['성장 기록',r.growth.length+'개']]){const t=tile(value,name);g.append(t);}
+ stats.append(g);for(const [k,v] of Object.entries(r.totals))stats.append(el('p','지출 '+v.toLocaleString('ko-KR')+' '+k));root.append(stats);
+ const m=panel('방문 좌표 지도');m.append(el('p','실제 활동에 연결된 방문지만 표시. 외부 지도 데이터 없이 상대 위치를 그린 개략도야.','muted'));
+ const points=FamilyReport.plot(r.destinations);
+ if(points.length){
+   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 300 300');svg.setAttribute('role','img');svg.setAttribute('aria-label','등록된 좌표의 상대 위치');svg.classList.add('visit-map');
+   for(let i=30;i<300;i+=30){for(const xy of [[i,0,i,300],[0,i,300,i]]){const l=document.createElementNS(ns,'line');['x1','y1','x2','y2'].forEach((k,j)=>l.setAttribute(k,xy[j]));l.setAttribute('stroke','#d8e4db');svg.append(l);}}
+   points.forEach((pt,i)=>{const group=document.createElementNS(ns,'g'),dot=document.createElementNS(ns,'circle'),label=document.createElementNS(ns,'text');dot.setAttribute('cx',pt.x*3);dot.setAttribute('cy',pt.y*3);dot.setAttribute('r','9');dot.setAttribute('fill','#345e4b');label.setAttribute('x',pt.x*3);label.setAttribute('y',pt.y*3+3);label.setAttribute('fill','white');label.setAttribute('font-size','9');label.setAttribute('text-anchor','middle');label.textContent=String(i+1);group.append(dot,label);svg.append(group);});m.append(svg);
+ }else m.append(empty('등록된 방문 좌표가 없어.'));
+ list(m,r.destinations,pt=>{const n=points.findIndex(x=>x.id===pt.id),t=tile((n>=0?(n+1)+'. ':'')+pt.name,pt.visits+'회 방문',pt.address);t.append(actions(btn('장소·좌표 편집',()=>openEditor('PLACES',get('PLACES',pt.id)))));if(pt.point){const a=el('a','외부 지도에서 보기');a.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(pt.point.lat+','+pt.point.lon);a.target='_blank';a.rel='noopener noreferrer';t.append(a);}else t.append(el('p','좌표 미등록','muted'));return t;},'방문 활동에 장소를 연결해.');root.append(m);
+ const ratings=panel('가족별 소감');list(ratings,r.scores,x=>tile(x.name,'기록 '+x.count+'건',[x.rating==null?'만족도 미기록':'평균 만족 '+x.rating+'/5',x.fatigue==null?'피로도 미기록':'평균 피로 '+x.fatigue+'/5'].join(' · ')),'구성원 기록 없음');root.append(ratings);
+ const journal=panel('그날의 이야기');list(journal,r.trips,x=>{const t=tile(x.title,dateLabel(x),x.notes);t.append(actions(btn('기록 열기',()=>openTrip(x.id))));return t;},'해당 기간 여행 기록 없음');root.append(journal);
+ const growthPanel=panel('성장의 순간');list(growthPanel,r.growth,x=>tile(x.title,[x.record_date,get('FAMILY',x.member_id)?.data.name].filter(Boolean).join(' · '),x.notes),'해당 기간 성장 기록 없음');root.append(growthPanel);
+}
+function privateLink(url,label){const a=el('a',label);const safe=C.safeUrl(url);if(!safe)return el('span','링크 없음');a.href=safe;a.target='_blank';a.rel='noopener noreferrer';return a;}
+let backupBusy=false;
+function backup(){
+ const p=panel('백업 및 복원');p.append(el('p','모든 관리 테이블의 텍스트 데이터만 비공개 Drive에 JSON으로 저장해. 사진 원본 파일은 별도 복사하지 않으므로 Drive 원본도 따로 보관해야 해. 복원은 새 시트에만 생성하며 운영 데이터는 변경하지 않아.','muted'));
+ const result=el('div',null,'stack'),msg=el('p','','muted');
+ async function perform(fn){if(backupBusy)return;backupBusy=true;msg.textContent='처리 중…';try{await fn();msg.textContent='처리 완료';}catch(e){msg.textContent='처리 실패 · 설정 및 권한 확인';}finally{backupBusy=false;}}
+ async function listBackups(){const files=await rpc('familyBackupList');result.replaceChildren();if(!files.length)result.append(empty('백업이 없어.'));for(const f of files){const t=tile(f.name,timeLabel(f.date)+' · '+Math.ceil(f.size/1024)+' KB');t.append(privateLink(f.url,'Drive 백업 열기'),actions(btn('복원 미리보기',()=>perform(async()=>{const x=await rpc('familyBackupInspect',{id:f.id});const preview=panel('복원 대상 확인');preview.append(el('p',x.tables+'개 테이블 · '+x.rows+'개 행 · 사진 참조 '+x.photos+'개'),el('p','새 비공개 시트만 생성하고 현재 DB 연결은 유지해.','muted'));const restore=btn('새 시트에 복원',()=>perform(async()=>{if(!window.confirm('현재 운영 데이터는 유지하고 새 복원 시트를 생성할까?'))return;restore.disabled=true;try{const y=await rpc('familyBackupRestoreCopy',{id:f.id,digest:x.digest,confirm:'CREATE_PRIVATE_COPY'});preview.append(privateLink(y.url,'복원된 비공개 시트 열기'));}catch(e){restore.disabled=false;throw e;}}),true);preview.append(restore);t.append(preview);}))));result.append(t);}}
+ p.append(actions(btn('지금 백업',()=>perform(async()=>{const x=await rpc('familyBackupCreate');await listBackups();result.prepend(privateLink(x.url,'새 백업 열기'));}),true),btn('백업 목록',()=>perform(listBackups)),btn('미연결 사진 확인',()=>perform(async()=>{const files=await rpc('familyOrphanPhotos');result.replaceChildren(el('p','미연결 원본 '+files.length+'개 · 자동 삭제하지 않음'));for(const f of files)result.append(privateLink(f.url,f.name));}))),msg,result);root.append(p);
+}
+
 function settings(){
   const p=panel('데이터 설정');p.append(el('p','이 기기에서만 사용하는 비공개 캐시. 앱 접속에는 Google 인증이 필요해.','muted'));
   const label=el('label'), check=el('input');check.type='checkbox';check.style.width='20px';check.style.minHeight='20px';check.checked=cacheEnabled;label.style.display='flex';label.style.alignItems='center';label.append(check,el('span','이번 접속에서 기기 캐시 사용'));
   check.onchange=async()=>{const want=check.checked;check.disabled=true;try{await S.optIn(want);cacheEnabled=want;if(want){await S.hydrate(tables);data=S.view(tables);loaded=ready();render();await refresh();}else status('기기 캐시 사용 중지 및 삭제 완료');}catch(e){status('캐시 설정 실패 · 다시 시도',true);check.checked=cacheEnabled;}finally{check.disabled=false;}};
-  p.append(label,actions(btn('기기 캐시 삭제',async()=>{try{await S.clear();cacheEnabled=false;data={};loaded=false;render();await refresh();}catch(e){status('캐시 삭제 실패',true);}}),btn('데이터 동기화',refresh)));root.append(p);
+  p.append(label,actions(btn('기기 캐시 삭제',async()=>{try{await S.clear();cacheEnabled=false;data={};loaded=false;render();await refresh();}catch(e){status('캐시 삭제 실패',true);}}),btn('데이터 동기화',refresh),btn('백업 및 복원',()=>go('backup'))));root.append(p);
 }
 let cacheEnabled=false;
 function render(){
   root.replaceChildren();
   document.querySelectorAll('nav button').forEach(n=>{if(n.dataset.page===page)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current');});
-  if(!ready()&&page!=='settings'){const p=panel();p.append(empty(syncError?'데이터 연결 실패. 새로고침을 눌러 다시 시도해.':'데이터 연결 중…'));root.append(p);return;}
-  ({home,calendar,plans,research,trips,photos,growth,settings}[page]||home)();
+  if(!ready()&&!['settings','backup'].includes(page)){const p=panel();p.append(empty(syncError?'데이터 연결 실패. 새로고침을 눌러 다시 시도해.':'데이터 연결 중…'));root.append(p);return;}
+  ({home,calendar,plans,research,trips,photos,growth,reports,backup,settings}[page]||home)();
 }
 let refreshAgain=false;
 async function refresh(){
@@ -147,7 +178,7 @@ const configs={
   GROWTH:{title:'성장 기록',fields:[['member_id','구성원','members',true],['record_date','날짜','date',true],['category','분류','text'],['title','제목','text',true],['notes','추억','textarea']]},
   CALENDAR:{title:'가족 일정',fields:[['title','일정 이름','text',true],['start_date','시작일','date',true],['end_date','종료일','date'],['status','상태','select',true,statusOpts],['notes','메모','textarea']]},
   PLANS:{title:'여행 계획',fields:[['title','계획 이름','text',true],['start_date','출발일','date'],['end_date','종료일','date'],['status','상태','select',true,statusOpts],['notes','메모','textarea']]},
-  PLACES:{title:'장소',fields:[['name','장소 이름','text',true],['address','주소','text'],['source_url','출처','url'],['notes','메모','textarea']]},
+  PLACES:{title:'장소',fields:[['name','장소 이름','text',true],['address','주소','text'],['latitude','위도 (선택)','text'],['longitude','경도 (선택)','text'],['source_url','출처','url'],['notes','메모','textarea']]},
   PLAN_ITEMS:{title:'세부 일정',fields:[['sequence','순서','number',true],['place_id','장소','places'],['start_at','시작 시각 (한국 시간)','datetime-local'],['end_at','종료 시각 (한국 시간)','datetime-local'],['notes','활동 내용','textarea']]},
   RESEARCH:{title:'여행 자료',fields:[['title','제목','text',true],['category','분류','text'],['summary','요약','textarea',true],['source_url','출처 URL','url',true],['checked_at','확인 시각 (UTC ISO)','text',true],['status','상태','select',true,researchOpts]]}
 };
