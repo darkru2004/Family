@@ -62,5 +62,6 @@ function setupFamily() {
 
 /** No data exposed. Actual authenticated UI is a later milestone. */
 function doGet() {
-  return HtmlService.createHtmlOutput('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FAMILY</title><body><h1>FAMILY</h1><p>초기 설정 단계</p></body></html>').setTitle('FAMILY');
+  familyOwner_();
+  return HtmlService.createTemplateFromFile('Index').evaluate().setTitle('FAMILY').addMetaTag('viewport','width=device-width,initial-scale=1');
 }
