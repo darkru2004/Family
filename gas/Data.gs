@@ -45,7 +45,11 @@ function familyValidate_(name, rec) {
   if (['PLANS','CALENDAR'].includes(name)&&!FAMILY_STATUS.includes(rec.status)) throw new Error('Invalid plan status');
   if (['PLANS','CALENDAR','TRIPS','RESEARCH','ACTIVITIES','GROWTH'].includes(name)&&!rec.title.trim()) throw new Error('Title required');
   if (name==='RESEARCH' && (!/^https?:\/\//i.test(rec.source_url)||!rec.checked_at||isNaN(Date.parse(rec.checked_at))||!['new','saved','dismissed'].includes(rec.status))) throw new Error('Research requires source, checked_at, valid status');
-  if (name==='PLACES' && !rec.name.trim()) throw new Error('Place name required');
+  if (name==='PLACES') {
+    if (!rec.name.trim()) throw new Error('Place name required');
+    if (!!rec.latitude!==!!rec.longitude) throw new Error('Both coordinates required');
+    if(rec.latitude && (rec.latitude.trim()===''||rec.longitude.trim()===''||!Number.isFinite(Number(rec.latitude))||!Number.isFinite(Number(rec.longitude))||Math.abs(Number(rec.latitude))>90||Math.abs(Number(rec.longitude))>180)) throw new Error('Invalid coordinates');
+  }
   if (name==='CALENDAR' && !rec.start_date) throw new Error('Calendar date required');
   if (name==='PLAN_ITEMS') {
     if (!/^[A-Za-z0-9_-]{8,128}$/.test(rec.plan_id)||!Number.isSafeInteger(Number(rec.sequence))||Number(rec.sequence)<1) throw new Error('Invalid itinerary');
