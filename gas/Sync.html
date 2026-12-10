@@ -1,0 +1,64 @@
+<script>
+/* P02: optional private device cache. Never share this origin/cache with other users. */
+window.FamilySync = (() => {
+  const dbName='family-private-v1', storeName='snapshots', memory=new Map();
+  let enabled=false, dbPromise=null, generation=0;
+  let serial=Promise.resolve();
+  function openDb(){
+    if(!dbPromise) dbPromise=new Promise((resolve,reject)=>{
+      const req=indexedDB.open(dbName,1);
+      req.onupgradeneeded=()=>req.result.createObjectStore(storeName);
+      req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
+    });
+    return dbPromise;
+  }
+  async function disk(mode,fn){
+    const db=await openDb();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(storeName,mode), req=fn(tx.objectStore(storeName));
+      tx.oncomplete=()=>resolve(req.result); tx.onerror=()=>reject(tx.error); tx.onabort=()=>reject(tx.error);
+    });
+  }
+  const run=(name,arg)=>new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[name](arg));
+  const enqueue=fn=>{const p=serial.then(fn); serial=p.catch(()=>{}); return p;};
+  function view(tables){return Object.fromEntries(tables.filter(n=>memory.has(n)).map(n=>[n,memory.get(n)]));}
+  async function optIn(value){
+    enabled=!!value; generation++;
+    if(!enabled) await enqueue(async()=>{try{await disk('readwrite',s=>s.clear());}catch(e){console.warn('Cache clear failed',e);throw e;}});
+  }
+  // Call only after the owner-authenticated GAS page loads, and only after explicit opt-in.
+  async function hydrate(tables){
+    if(!enabled)return view(tables);
+    const g=generation;
+    for(const n of tables){try{const v=await disk('readonly',s=>s.get(n));if(g===generation&&enabled&&v&&!memory.has(n))memory.set(n,v);}catch(e){console.warn('Cache unavailable',e);}}
+    return view(tables);
+  }
+  function refresh(tables,onUpdate){
+    return enqueue(async()=>{
+      const g=generation, known={};
+      for(const n of tables)if(memory.has(n))known[n]=memory.get(n).revision;
+      const result=await run('familySnapshot',{tables,known});
+      if(g!==generation)return view(tables);
+      for(const [n,v] of Object.entries(result.tables)){
+        if(v.unchanged)continue;
+        memory.set(n,v);
+        if(enabled)try{await disk('readwrite',s=>s.put(v,n));}catch(e){console.warn('Cache write failed',e);}
+      }
+      const data=view(tables); if(onUpdate)onUpdate(data); return data;
+    });
+  }
+  // UI may display pending state, but must only say saved after ok=true.
+  function save(table,data,expectedEtag){
+    return enqueue(async()=>{
+      const r=await run('familySave',{table,data,expectedEtag:expectedEtag||null});
+      if(r.ok||r.conflict){
+        memory.delete(table);
+        if(enabled)try{await disk('readwrite',s=>s.delete(table));}catch(e){console.warn('Cache invalidate failed',e);}
+      }
+      return r;
+    });
+  }
+  async function clear(){memory.clear();await optIn(false);memory.clear();}
+  return {optIn,hydrate,refresh,save,clear,view};
+})();
+</script>
