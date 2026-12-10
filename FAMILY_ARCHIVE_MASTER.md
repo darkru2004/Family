@@ -1,5 +1,5 @@
 # FAMILY — MASTER V1.2
-Status: P01–P12 initial source implementation; live deployment deferred to P14. All later implementation is subject to this document.
+Status: P01–P13 initial source implementation; live deployment deferred to P14. All later implementation is subject to this document.
 ## Purpose
 Single-owner personal archive of family plans, trips, experiences and photos. The owner plans and decides. GPT assists with planning and recording; Dot collects optional research, never chooses or confirms trips. No family sharing or multi-user feature.
 ## Architecture
@@ -43,3 +43,10 @@ Single supermaster owns design/development. Source changes tracked in GitHub. Li
 - P12: owner-checked private Drive folder, JSON backups of all 17 tab displayed values, max 4 MiB, repeat snapshot comparison to detect concurrent changes; list, inspect, digest-confirmed restore into a separate private spreadsheet, readback verification. Never rebind or overwrite production automatically. Backups preserve photo file references, not original bytes, formatting or script configuration. Original Drive files need independent backup. Orphan photo list only, no automatic deletion. Incomplete restore copies may remain if execution fails; production unchanged. Concurrent external sheet edits cannot be fully locked.
 - Tests: 15 isolated report aggregation/coordinate/backup schema assertions passed in V8. Reproducible seven-check Node test file also added (not run with Node). Actual Drive/Sheets operations, browser and GAS execution unverified. All source committed to main; no live data changed.
 - Next P13: mobile performance and UX hardening, complete cache policy and regression checks. P14: owner-only deployment, live proof, credentials and private configuration.
+
+## P13 checkpoint — mobile performance
+- Home initial read reduced from five to three tables; calendar two, research one, plan list one, trip list one, photo list two, growth two. Detail/report tables lazy-loaded. Navigation reuses fresh memory (30-second window), refresh and app visibility trigger stale-data checks. Settings/backup do not load unrelated tables.
+- Cache opt-in remembered per authenticated owner and spreadsheet scope, parallel IndexedDB reads, cached data displayed before latest data sync when available. Local cache remains unencrypted; use only trusted personal device and clear it explicitly. GAS authenticated HTML must still load first, browser storage restrictions may prevent caching. No offline edit queue or independent PWA shell yet.
+- Unchanged table revision calculated from raw cell values before per-row hashing. External connector edits still detected. Confirmed save updates cached row immediately; reconciliation uses full table on next refresh. Lists progressively render 30 entries; CSS offscreen rendering optimization. Server reads still full-table for selected tables (no server-side pagination).
+- Five mock revision assertions passed (including direct modification detection and one hash for unchanged table); six source files syntax parsed; reproducible tests/sync.test.cjs added. No real-world latency claimed. No live GAS/Drive/Sheets writes or Dot activation.
+- P14 setup: docs/P14_DEPLOYMENT.md. Source phase complete; remaining deploy credentials, script properties, owner authorization, deployment, real mobile and connector acceptance. Photo originals need separate backup. Do not mark production ready before live checks.
