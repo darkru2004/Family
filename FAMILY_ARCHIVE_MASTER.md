@@ -1,5 +1,5 @@
 # FAMILY — MASTER V1.2
-Status: P01–P09 initial source implementation; live deployment deferred to P14. All later implementation is subject to this document.
+Status: P01–P12 initial source implementation; live deployment deferred to P14. All later implementation is subject to this document.
 ## Purpose
 Single-owner personal archive of family plans, trips, experiences and photos. The owner plans and decides. GPT assists with planning and recording; Dot collects optional research, never chooses or confirms trips. No family sharing or multi-user feature.
 ## Architecture
@@ -36,3 +36,10 @@ Single supermaster owns design/development. Source changes tracked in GitHub. Li
 - P09: manual family profile and independent dated member growth timeline; no personal data preloaded. Added GROWTH (17 total tables). Family growth does not require a trip. Parent relation checks for trip activity/review/expense/photo and growth.
 - Performance: base and archive table groups loaded on demand, max 8 per server request. Archive metadata currently full-table, pagination pending. No GAS deployment, Drive creation, or production sheet edits. Source syntax and 11 isolated validation/signature assertions passed; real file upload, auth, and browser layout unverified. P14 must set up photo folder after schema and verify private access.
 - Next P10–P12: map/statistics, memory reports, backup/restore; P13 optimization, P14 deployment.
+
+## P10–P12 checkpoint
+- P10: actual trip activities only, unique place visits counted per trip, optional manual coordinate pair, local SVG relative-coordinate plot, no external basemap/geocoding or automatic location sharing; explicit Google Maps link per place. Missing coordinates remain unplotted. No inferred visits.
+- P11: monthly, yearly and all-time reports based on trip start date, counts of trips/places/activities/photos, currency-specific totals, recorded ratings/fatigue only, actual journal and independent growth entries. No fabricated memories. Multi-month trips assigned to starting period.
+- P12: owner-checked private Drive folder, JSON backups of all 17 tab displayed values, max 4 MiB, repeat snapshot comparison to detect concurrent changes; list, inspect, digest-confirmed restore into a separate private spreadsheet, readback verification. Never rebind or overwrite production automatically. Backups preserve photo file references, not original bytes, formatting or script configuration. Original Drive files need independent backup. Orphan photo list only, no automatic deletion. Incomplete restore copies may remain if execution fails; production unchanged. Concurrent external sheet edits cannot be fully locked.
+- Tests: 15 isolated report aggregation/coordinate/backup schema assertions passed in V8. Reproducible seven-check Node test file also added (not run with Node). Actual Drive/Sheets operations, browser and GAS execution unverified. All source committed to main; no live data changed.
+- Next P13: mobile performance and UX hardening, complete cache policy and regression checks. P14: owner-only deployment, live proof, credentials and private configuration.
