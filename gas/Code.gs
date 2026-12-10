@@ -21,13 +21,12 @@ const FAMILY_SCHEMA = {
 function familySpreadsheet_() {
   const id = PropertiesService.getScriptProperties().getProperty('FAMILY_SHEET_ID');
   if (id) return SpreadsheetApp.openById(id);
-  const active = SpreadsheetApp.getActiveSpreadsheet();
-  if (active) return active;
   throw new Error('Set FAMILY_SHEET_ID in Script Properties.');
 }
 
 /** Run manually as owner. Existing data is never cleared or overwritten. */
 function setupFamily() {
+  familyOwner_();
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
@@ -49,6 +48,7 @@ function setupFamily() {
           sheet.insertColumnsAfter(sheet.getMaxColumns(), headers.length - sheet.getMaxColumns());
         }
         sheet.getRange(1,1,1,headers.length).setValues([headers]);
+        sheet.getRange(2,1,sheet.getMaxRows()-1,headers.length).setNumberFormat('@');
         sheet.setFrozenRows(1);
       }
     }
