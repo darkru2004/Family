@@ -12,6 +12,7 @@ const FAMILY_SCHEMA = {
   REVIEWS: ['id','trip_id','member_id','rating','fatigue','notes','created_at','updated_at','version'],
   EXPENSES: ['id','trip_id','category','amount','currency','notes','created_at','updated_at','version'],
   PHOTOS: ['id','trip_id','activity_id','drive_file_id','taken_at','caption','created_at','updated_at','version'],
+  GROWTH: ['id','member_id','record_date','category','title','notes','created_at','updated_at','version'],
   WISHLIST: ['id','place_id','title','status','notes','created_at','updated_at','version'],
   RESEARCH: ['id','title','category','place_id','summary','source_url','checked_at','status','created_at','updated_at','version'],
   JOBS: ['id','type','status','request','result','created_at','updated_at','version'],
