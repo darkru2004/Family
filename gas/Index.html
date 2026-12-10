@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><base target="_top"><title>FAMILY</title></head>
+<body><h1>FAMILY</h1><p id="status" role="status">초기 데이터 연결 중</p>
+<button id="refresh" type="button">동기화</button>
+<button id="clear" type="button">기기 캐시 삭제</button>
+<?!= HtmlService.createHtmlOutputFromFile('Sync').getContent(); ?>
+<script>
+const statusEl=document.getElementById('status');
+async function refresh(){
+  statusEl.textContent='동기화 중';
+  try{await FamilySync.refresh(['PLANS','CALENDAR','RESEARCH']);statusEl.textContent='연결 완료';}
+  catch(e){statusEl.textContent='연결 실패 · 초기 설정 확인';}
+}
+document.getElementById('refresh').onclick=refresh;
+document.getElementById('clear').onclick=async()=>{try{await FamilySync.clear();statusEl.textContent='캐시 삭제 완료';}catch(e){statusEl.textContent='캐시 삭제 실패';}};
+refresh();
+</script></body></html>
