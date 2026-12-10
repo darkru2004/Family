@@ -10,12 +10,14 @@ function familyHash_(value) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(value), Utilities.Charset.UTF_8)
     .map(b => ('0'+((b+256)%256).toString(16)).slice(-2)).join('');
 }
-function familyTable_(ss, name) {
+function familyTable_(ss, name, knownRevision) {
   if (!Object.prototype.hasOwnProperty.call(FAMILY_SCHEMA,name)) throw new Error('Unknown table');
   const headers = FAMILY_SCHEMA[name], sheet = ss.getSheetByName(name);
   if (!sheet || sheet.getLastRow() < 1) throw new Error('Run setupFamily first');
   const rows = sheet.getRange(1,1,sheet.getLastRow(),headers.length).getDisplayValues();
   if (headers.some((h,i)=>h!==rows[0][i])) throw new Error('Invalid schema: '+name);
+  const revision=familyHash_(rows);
+  if(knownRevision===revision)return {revision,unchanged:true};
   const result = [], seen = new Set();
   rows.slice(1).forEach((row,i)=>{
     if (row.every(v=>v==='')) return;
@@ -24,7 +26,7 @@ function familyTable_(ss, name) {
     const record = Object.fromEntries(headers.map((h,j)=>[h,row[j]]));
     result.push({row:i+2,record,etag:familyHash_(row)});
   });
-  return {sheet,headers,rows:result,revision:familyHash_(result.map(r=>[r.record[headers[0]],r.etag]))};
+  return {sheet,headers,rows:result,revision};
 }
 function familyText_(v) {
   if (v===null || v===undefined) return '';
@@ -74,8 +76,8 @@ function familySnapshot(request) {
   if (!Array.isArray(names)||!names.length||names.length>8||new Set(names).size!==names.length||names.some(n=>!FAMILY_MUTABLE.includes(n))) throw new Error('Invalid snapshot tables');
   const known=request.known||{}, ss=familySpreadsheet_(), result={};
   for(const name of names){
-    const t=familyTable_(ss,name);
-    result[name]=known[name]===t.revision ? {revision:t.revision,unchanged:true} :
+    const t=familyTable_(ss,name,known[name]);
+    result[name]=t.unchanged ? {revision:t.revision,unchanged:true} :
       {revision:t.revision,rows:t.rows.map(r=>({data:r.record,etag:r.etag}))};
   }
   return {tables:result,serverTime:new Date().toISOString()};
