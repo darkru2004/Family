@@ -79,7 +79,7 @@ function openTrip(i){tripId=i;page='trips';render();window.scrollTo(0,0);if(!rea
 function archiveTile(r){const d=r.data,p=tile(d.title,dateLabel(d),d.notes?d.notes.slice(0,120):'');p.append(actions(btn('추억 열기',()=>openTrip(d.id))));return p;}
 function trips(){
   if(tripId){const r=get('TRIPS',tripId);if(r){tripDetail(r);return;}tripId=null;}
-  const p=panel();p.append(row(el('h2','여행 기록'),btn('실제 여행 기록',()=>openEditor('TRIPS',null,{start_date:C.today()}),true)));
+  const p=panel();p.append(row(el('h2','여행 기록'),btn('실제 여행 기록',()=>openEditor('TRIPS',null,{start_date:C.today()}),true)),actions(btn('사진첩',()=>go('photos')),btn('가족 성장',()=>go('growth'))));
   list(p,records('TRIPS').slice().sort((a,b)=>b.data.start_date.localeCompare(a.data.start_date)),archiveTile,'아직 남겨둔 여행이 없어.');root.append(p);
 }
 function tripDetail(r){
@@ -181,7 +181,7 @@ $('editForm').onsubmit=async e=>{
   setBusy(true);$('editError').textContent='저장 중…';
   try{
     if(edit.table==='PHOTOS'){
-      if(!edit.drive_file_id){const f=$('photoFile').files[0];if(!f||f.size>8*1024*1024||!['image/jpeg','image/png'].includes(f.type))throw Error('Invalid file');const uploaded=await rpc('familyUploadPhoto',{id:edit.id,trip_id:edit.trip_id,mime:f.type,base64:await fileBase64(f)});edit.drive_file_id=uploaded.fileId;}
+      if(!edit.drive_file_id){const f=$('photoFile').files[0];if(!f||f.size>8*1024*1024||!['image/jpeg','image/png'].includes(f.type))throw Error('Invalid file');const uploaded=await rpc('familyUploadPhoto',{id:edit.id,trip_id:edit.trip_id,mime:f.type,base64:await fileBase64(f)});edit.drive_file_id=uploaded.fileId;$('photoFile').disabled=true;}
       req.drive_file_id=edit.drive_file_id;
     }
     const r=await S.save(edit.table,req,edit.record&&edit.record.etag);
