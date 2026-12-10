@@ -64,5 +64,8 @@ function setupFamily() {
 /** No data exposed. Actual authenticated UI is a later milestone. */
 function doGet() {
   familyOwner_();
-  return HtmlService.createTemplateFromFile('Index').evaluate().setTitle('FAMILY').addMetaTag('viewport','width=device-width,initial-scale=1');
+  const tpl=HtmlService.createTemplateFromFile('Index');
+  const props=PropertiesService.getScriptProperties();
+  tpl.cacheScope=familyHash_([props.getProperty('FAMILY_OWNER_EMAIL'),props.getProperty('FAMILY_SHEET_ID'),'cache-v2']);
+  return tpl.evaluate().setTitle('FAMILY').addMetaTag('viewport','width=device-width,initial-scale=1');
 }
