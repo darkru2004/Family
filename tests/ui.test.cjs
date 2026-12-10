@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
+const ctx=vm.createContext({window:{},URL});vm.runInContext(fs.readFileSync('gas/UiCore.html','utf8').replace(/^<script>\s*|\s*<\/script>\s*$/g,''),ctx);const c=ctx.window.FamilyUiCore;
+assert.equal(c.today(new Date('2026-12-31T15:00:00Z')),'2027-01-01');
+assert(c.monthCells(2028,2).includes('2028-02-29'));
+assert.equal(c.monthCells(2027,2).filter(Boolean).length,28);
+assert.equal(c.shiftMonth(2026,12,1).join(','),'2027,1');
+assert(c.onDate({start_date:'2026-12-10',end_date:'2026-12-12',status:'planned'},'2026-12-11'));
+assert(!c.onDate({start_date:'2026-12-10',status:'canceled'},'2026-12-10'));
+assert.equal(c.researchDraft({title:'Example',summary:'Example'},'test_0001').status,'proposed');
+assert(!c.validateDates('2026-12-11','2026-12-10'));
+assert.equal(c.upcoming([{data:{title:'Example',status:'completed',start_date:'2026-12-12'}}],'2026-12-10').length,0);
+assert.equal(c.safeUrl('javascript:alert(1)'),null);
+assert.equal(c.safeUrl('https://example.org/'),'https://example.org/');
+assert.equal(c.safeUrl('https://user:pass@example.org/'),null);
+console.log('12 UI helper checks passed');
