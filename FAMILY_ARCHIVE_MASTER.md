@@ -1,5 +1,5 @@
 # FAMILY — MASTER V1.2
-Status: P01–P03 initial source implementation; live deployment deferred to P14. All later implementation is subject to this document.
+Status: P01–P06 initial source implementation; live deployment deferred to P14. All later implementation is subject to this document.
 ## Purpose
 Single-owner personal archive of family plans, trips, experiences and photos. The owner plans and decides. GPT assists with planning and recording; Dot collects optional research, never chooses or confirms trips. No family sharing or multi-user feature.
 ## Architecture
@@ -21,3 +21,11 @@ Single supermaster owns design/development. Source changes tracked in GitHub. Li
 - P03: docs/DOT_CONTRACT.md defines research-only append contract and live test protocol. No Dot jobs activated or production connector writes performed.
 - Tests: 10 isolated V8 assertions on actual Data.gs owner and validation functions passed; reproducible Node unit file tests/data.test.cjs. GAS APIs, spreadsheet behavior, browser cache and live auth not verified. No GAS deployment before P14.
 - P14 configuration: Script Properties FAMILY_SHEET_ID and FAMILY_OWNER_EMAIL; owner runs setupFamily. Use repository Actions secret CLASPRC_JSON for clasp deployment and private config for script/deployment identifiers. Do not activate deployment during development. Validate owner-only access before entering actual family data.
+
+## P04–P06 checkpoint
+- P04: mobile-responsive GAS shell with home, upcoming events, monthly calendar (Korea timezone, multi-day events), manual event editor, and settings. No external Google Calendar synchronization yet.
+- P05: owner-authored travel plans, six lifecycle statuses, manual itinerary order, registered places and time fields; parent plan/place checks on server. No automatic plan confirmation or bookings. No deletion or drag reordering yet.
+- P06: research inbox with new/saved/dismissed/all, source link, checked date, manual research entry, owner-confirmed editing and explicit draft creation. Research drafts are proposed only, no automated decision. No live Dot integration.
+- Client uses textContent/DOM nodes, HTTP(S) links only, and explicit save/conflict handling. Session-only opt-in for device cache with clear button; persistent preference and offline write queue deferred. No private cache before authenticated shell loads.
+- Tests: 9 calendar/draft/date helper assertions passed in isolated V8; actual browser URL support and rendering not exercised (runtime has no URL global). Node test file adds 3 URL cases (not executed in this environment). App/Data source syntax parsed. Browser interaction, GAS APIs, authentication, mobile layout, and performance remain unverified.
+- All changes committed to main; no GAS deployment or spreadsheet mutation. Next P07–P09: trip journal, photo archive, family growth.
